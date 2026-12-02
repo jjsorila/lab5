@@ -13,6 +13,7 @@ import { createFaqDocumentService } from './services/faqDocumentService.js';
 import { createFaqTools } from './tools/faqTools.js';
 import { createFaqAgentService } from './services/faqAgent/faqAgentService.js';
 import { createReportAgentService } from './services/reportAgent/reportAgentService.js';
+import { createOrderWorkflow } from './services/orderWorkflow.js';
 const ollamaService = createOllamaService();
 const agentRunner = createAgentRunnerService({ ollamaService });
 const suppliers = createSupplierConfig();
@@ -24,8 +25,9 @@ const supplierAgent = createSupplierAgentService({ supplierClient, ollamaService
 const faqAgent = createFaqAgentService({ ollamaService, tools: createFaqTools({ faqDocumentService: createFaqDocumentService() }) });
 const reportAgent = createReportAgentService({ ollamaService, inventoryAgent, supplierAgent });
 const agentRegistry = { delegate_to_report_agent: reportAgent, delegate_to_inventory_agent: inventoryAgent, delegate_to_supplier_agent: supplierAgent, delegate_to_faq_agent: faqAgent };
-const routerAgent = createRouterAgentService({ ollamaService, agentRegistry, supplierNames,
+const orderWorkflow = createOrderWorkflow({ ollamaService, supplierAgent });
+const routerAgent = createRouterAgentService({ ollamaService, agentRegistry, supplierNames, orderWorkflow,
   onWorkerError: (worker, error) => console.error(`${worker.name} request failed: ${error.message}`)
 });
-const server = createApp({ agent: routerAgent }).listen(Number(process.env.INVENTORY_MANAGER_PORT || 4002), '127.0.0.1', () => console.log('Inventory and supplier manager ready.'));
+const server = createApp({ agent: routerAgent, agents: [routerAgent, ...Object.values(agentRegistry), orderWorkflow.orderAgent] }).listen(Number(process.env.INVENTORY_MANAGER_PORT || 4002), '127.0.0.1', () => console.log('Inventory and supplier manager ready.'));
 process.on('SIGINT', () => server.close()); process.on('SIGTERM', () => server.close());

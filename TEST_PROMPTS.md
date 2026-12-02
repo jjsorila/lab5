@@ -1,19 +1,20 @@
-# Lab 4 tested prompts
+# Lab 5 test prompts and verified responses
 
-Run `npm start`. These exact questions passed earlier live checks using seeded inventory and tracked supplier catalogs. Questions 1–3 were also checked in sequence with conversation history. Start a fresh chat for the remaining alternatives. Accept equivalent concise wording and use current records if your data changes.
+All 10 prompts passed in a headless Chrome rehearsal using the portal and bundled supplier catalogs. Each prompt was entered in the composer and submitted with Send. The visible reply and order count were checked after each submission. Seven prompts created one pending order each. The other three stopped after the supplier lookup and created no order. The order numbers below came from the temporary test database and may differ in the portal.
 
-Every request starts at Router and ends at Ready. “Supplier” below means the report checks suppliers after identifying the games in Inventory.
+| # | Prompt | Verified response | Browser time |
+|---|---|---|---|
+| 1 | Create an Order for GTA6 for supplier with most stock | Order #1 is PENDING: 1 × GTA 6 from Vanguard Wholesale. | 42 s |
+| 2 | Please order 2 copies of Elden Ring | Order #2 is PENDING: 2 × Elden Ring from Apex Supply. | 23 s |
+| 3 | Place a purchase order for 3 units of Call of Duty from the supplier with the highest stock | Order #3 is PENDING: 3 × Call of Duty from Nexus Distribution. | 28 s |
+| 4 | Order Rainbow Six | Order #4 is PENDING: 1 × Rainbow Six from Apex Supply. | 25 s |
+| 5 | Order 100 copies of Hogwarts Legacy | No supplier has enough stock for this order. | 20 s |
+| 6 | Order Minecraft | None of our suppliers list Minecraft, so I couldn’t place the order. | 14 s |
+| 7 | Please place an order for GAME-COD | Order #5 is PENDING: 1 × Call of Duty from Nexus Distribution. | 30 s |
+| 8 | Order 30 copies of Hogwarts Legacy | Order #6 is PENDING: 30 × Hogwarts Legacy from Vanguard Wholesale. | 24 s |
+| 9 | Order 61 copies of Elden Ring | No supplier has enough stock for this order. | 19 s |
+| 10 | Make me a purchase order for 4 copies of GTA 6 | Order #7 is PENDING: 4 × GTA 6 from Vanguard Wholesale. | 27 s |
 
-| # | Question | Expected report |
-| --- | --- | --- |
-| 1 | Which games are low in stock, and who can deliver each one fastest? | GTA 6 (3 left): Vanguard and Nexus tie at 1 estimated day. Rainbow Six (5 left): Apex and Vanguard tie at 2 estimated days. Uses Supplier. |
-| 2 | Which games are sold out, and who has the lowest in-stock price for each? | Call of Duty (0 left): Nexus at $44.00 wholesale per copy. Uses Supplier. |
-| 3 | Which games have five copies or fewer, and which supplier has the most copies of each? | GTA 6 (3 left): Vanguard has 75. Rainbow Six (5 left): Apex and Vanguard have 25 each. Call of Duty (0 left): Nexus has 35. Uses Supplier. |
-| 4 | Create me a report for low stocks and which supplier can deliver it quickly? | Same facts and route as #1. |
-| 5 | Who can restock our low-stock games fastest? | Same facts and route as #1. |
-| 6 | Give me a restock report for out-of-stock games with the cheapest supplier. | Same facts and route as #2. |
-| 7 | Which supplier is cheapest for games we sold out of? | Same facts and route as #2. |
-| 8 | Inventory report: which games have five units or fewer? | GTA 6: 3. Rainbow Six: 5. Call of Duty: 0. Skips Supplier. |
-| 9 | Give me an inventory report showing games with five units or fewer, including sold-out titles. How many units do we have of each? | Same facts and route as #8. |
+With PostgreSQL and Ollama running, execute `node --env-file=.env scripts/verify-lab5.js` from the project root to repeat the checks. The [verification script](scripts/verify-lab5.js) checks each reply, agent route, tool call and database outcome, then removes its temporary schema.
 
-Expected stages are Router → Report → Inventory → Supplier → Report → Ready, with Supplier skipped for #8–9. Check store quantities, supplier quantities, prices, ties, and the latest requested comparison.
+Browser times are rounded from clicking Send until the reply finished rendering. Row 6 was timed in a separate browser check after the missing-game reply changed. These measurements describe the recorded runs and may vary during recording. To repeat the browser rehearsal with local Chrome, run `node --env-file=.env scripts/verify-lab5-browser.js`.

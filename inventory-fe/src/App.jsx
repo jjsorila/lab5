@@ -21,6 +21,7 @@ export default function App() {
   const endRef = useRef(null);
   const requestRef = useRef(null);
   const inputRef = useRef(null);
+  const retryRef = useRef(null);
   const busyRef = useRef(false);
   useEffect(() => {
     let alive = true;
@@ -42,13 +43,15 @@ export default function App() {
     busyRef.current = true;
     setError(''); setBusy(true); setInput('');
     const id = crypto.randomUUID();
+    const key = retryRef.current?.query === query ? retryRef.current.key : crypto.randomUUID();
+    retryRef.current = { query, key };
     const history = messages.filter((message) => message.content && !message.failed).map(({ role, content }) => ({ role, content })).slice(-8);
     setMessages((current) => [...current, { role: 'user', content: query }, { id, role: 'assistant', content: '', tools: [] }]);
     const controller = new AbortController(); requestRef.current = controller;
     const update = (patch) => setMessages((current) => current.map((message) => message.id === id ? patch(message) : message));
     let completed = false;
     try {
-      const response = await fetch('/api/chat', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ query, history }), signal: controller.signal });
+      const response = await fetch('/api/chat', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ query, history, idempotency_key: key }), signal: controller.signal });
       if (!response.ok) { const data = await response.json(); throw new Error(data.error || 'Request failed.'); }
       if (!response.body) throw new Error('Streaming is unavailable in this browser.');
       const reader = response.body.getReader(); const decoder = new TextDecoder(); let buffer = '';
@@ -60,7 +63,7 @@ export default function App() {
         if (event === 'status') setStatus(data);
         if (event === 'token') update((message) => ({ ...message, content: message.content + data.text }));
         if (event === 'tool') update((message) => ({ ...message, tools: [...new Set([...message.tools, data.name])] }));
-        if (event === 'done') { completed = true; update((message) => ({ ...message, content: data.reply, tools: [...new Set(data.toolsUsed)] })); }
+        if (event === 'done') { completed = true; retryRef.current = null; update((message) => ({ ...message, content: data.reply, tools: [...new Set(data.toolsUsed)] })); }
         if (event === 'error') throw new Error(data.message);
       }
       while (true) {
@@ -94,14 +97,14 @@ export default function App() {
         </div>{message.tools?.length > 0 && <div className="tools">{message.tools.map((tool) => <span key={tool}>↳ {tool}</span>)}</div>}</div>
       </article>)}<div ref={endRef} />
     </section>
-    <div className="bottom-panel"><div className="prompt-heading"><span>QUICK QUERIES</span><span>Read-only inventory access</span></div>
+    <div className="bottom-panel"><div className="prompt-heading"><span>QUICK QUERIES</span><span>Inventory and purchase orders</span></div>
       <div className="prompts" aria-label="Quick prompts">{prompts.map((prompt) => <button key={prompt.label} disabled={busy} onClick={() => send(prompt.query)}>{prompt.label}<span aria-hidden="true">↗</span></button>)}</div>
       {error && <p className="error" role="alert">{error}</p>}
       <label htmlFor="query" className="composer-label">Ask about game inventory</label>
       <form id="composer" className="composer" onSubmit={(event) => { event.preventDefault(); send(input); }}>
         <div className="input-wrap"><input id="query" ref={inputRef} value={input} onChange={(event) => setInput(event.target.value)} maxLength={1000} placeholder="Ask about game stock, prices, or comparisons…" autoComplete="off" disabled={busy} /></div>
         {busy ? <button type="button" className="send stop" onClick={() => requestRef.current?.abort()}>Stop <span aria-hidden="true">■</span></button> : <button className="send" disabled={!input.trim()}>Send <span aria-hidden="true">↑</span></button>}
-      </form><p className="composer-note">Answers are grounded in your internal catalog. No inventory changes are made.</p>
+      </form><p className="composer-note">Purchase orders stay pending until received.</p>
     </div>
   </main></>;
 }

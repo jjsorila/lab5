@@ -3,20 +3,23 @@ import { faqSearchQuery } from '../faqAgent/grounding.js';
 import { createRouterTools } from '../../tools/routerTools.js';
 import { buildRouterSystemPrompt } from './prompt.js';
 import { extractRouteDecision, inferDomainRoute, createRouteCalls, registryRole, hasFaqIntent } from './routing.js';
+import { parseOrder } from '../orderWorkflow.js';
 const fallback = 'I could not safely route that request. Please ask about internal stock or supplier stock, prices, or delivery.';
 const greeting = /^(hi|hello|hey|good morning|good afternoon|good evening|thanks|thank you)[\s!.,?]*$/i;
 const resultFor = (reply) => ({ reply, toolsUsed: [], routesUsed: [] });
-export function createRouterAgentService({ ollamaService, agentRegistry, supplierNames = [], model, env = process.env, guardrails = createGuardrailsService(), onWorkerError = () => {} }) {
+export function createRouterAgentService({ ollamaService, orderWorkflow, agentRegistry, supplierNames = [], model, env = process.env, guardrails = createGuardrailsService(), onWorkerError = () => {} }) {
   const agent = {
     id: 'router_agent', name: 'Router Agent', agentRegistry,
     get model() { return model || env.ROUTER_MODEL; },
-    async handleQuery(query, history, { onStatus = () => {}, onTool, signal } = {}) {
+    async handleQuery(query, history, { onStatus = () => {}, onTool, signal, key } = {}) {
       const input = guardrails.validateInput(query);
       const cleanHistory = guardrails.sanitizeHistory(history);
       const currentModel = model || env.ROUTER_MODEL;
       if (!currentModel) throw new Error('Set ROUTER_MODEL in the root .env.');
       const routerStatus = () => onStatus({ state: 'active', agent: agent.name, model: currentModel, label: `${agent.name} - ${currentModel}` });
       await routerStatus();
+      const order = parseOrder(input);
+      if (order && orderWorkflow) return orderWorkflow.run(input, order, { key, onStatus, onTool, signal });
       if (greeting.test(input)) return resultFor('Hello! I can help with internal game inventory, supplier stock, wholesale prices, and delivery times.');
       const previousQuestion = cleanHistory.findLast((message) => message.role === 'user')?.content || '';
       const routingInput = !inferDomainRoute(input, supplierNames) && !hasFaqIntent(input) && hasFaqIntent(previousQuestion) ? faqSearchQuery(input, cleanHistory) : input;
@@ -32,7 +35,7 @@ export function createRouterAgentService({ ollamaService, agentRegistry, supplie
           && /\b(?:report|supplier\w*|vendors?|wholesale|deliver\w*|restock\w*|lowest in[ -]stock price)\b/i.test(input))
       );
       const message = reportIntent ? { tool_calls: [reportRoute] } : await ollamaService.chat({
-        modelOverride: currentModel, signal, tools: createRouterTools({ agentRegistry }),
+        modelOverride: currentModel, think: true, ...(inferredRoute === 'supplier' && !needsFaq ? { maxTokens: 96 } : {}), signal, tools: createRouterTools({ agentRegistry }),
         messages: [{ role: 'system', content: buildRouterSystemPrompt(supplierNames) }, ...cleanHistory, { role: 'user', content: input }]
       });
       let calls = message.tool_calls;
