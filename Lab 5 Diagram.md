@@ -1,4 +1,4 @@
-# Multi-Agent System Architecture (Simplified with Order Trace & Idempotency)
+# Multi-Agent System Architecture
 
 ## Architecture Diagram
 
@@ -74,36 +74,7 @@ flowchart TD
     linkStyle 2,4,6,7,8,9,13 stroke:#6b7280,stroke-width:1px,stroke-dasharray: 5 5
 ~~~
 
-## Sequence Diagrams (Before vs. After Idempotency Check)
-
-### 1. Before (Direct DB Access, No Idempotency Check)
-
-~~~mermaid
-sequenceDiagram
-    actor U as Actor
-    participant Portal as Inventory Web Portal
-    participant Router as Router Agent
-    participant Supplier as Supplier Agent
-    participant SupAPI as Supplier 1-3 (APIs)
-    participant Order as Order Agent
-    participant DB as Inventory DB
-
-    U->>Portal: 1. Create an Order for GTA6 for supplier with most stock
-    Portal->>Router: 2. Send prompt
-    Router->>Supplier: 3. Find supplier with most stock
-    Supplier->>SupAPI: 4. Query stock levels
-    SupAPI-->>Supplier: Stock counts
-    Supplier-->>Router: 5. Return top supplier
-    Router->>Order: 6. Create order for top supplier
-    Order->>DB: 7. Direct INSERT into orders table
-    DB-->>Order: Order #1 saved
-    Note over Order,DB: If Order Agent retries/times out,<br/>it inserts a duplicate Order #2
-    Order-->>Router: Order created
-    Router-->>Portal: Return confirmation
-    Portal-->>U: Display result
-~~~
-
-### 2. After (API-Driven + Idempotency Check)
+## Sequence Diagram
 
 ~~~mermaid
 sequenceDiagram
@@ -165,20 +136,3 @@ sequenceDiagram
 
 * **Removed Direct DB Access:** `Order Agent` now routes through `Inventory-BE (API)` instead of connecting directly to `Inventory DB`. This keeps your single-backend, single-database footprint intact while ensuring the API—not an SLM—owns SQL queries, validation, and the separation between `orders` and `stock` tables.
 * **Added Idempotency Protection:** Generating a UUID in the portal and enforcing a `UNIQUE idempotency_key` constraint in the `orders` table prevents duplicate orders if the user double-clicks or the `Order Agent` retries a timed-out request.
-
-## Pros & Cons
-
-### Pros (What's Good)
-
-* **Safer Database:** The Order Agent cannot touch the database directly. Everything passes through the backend API first, preventing the AI from accidentally modifying or deleting data.
-* **Duplicate-Order Protection:** Using an `idempotency_key` with a `UNIQUE` constraint ensures retries from the Order Agent won't create duplicate orders.
-* **Easy to Build and Run:** Keeping just one backend and one database makes the setup lightweight, affordable, and much easier to test and fix.
-* **Data Stays in Sync:** Since stock and orders live in the same database, keeping numbers accurate is straightforward without needing complex extra tools.
-* **Easy to Upgrade Later:** Keeping `/inventory` and `/orders` neatly separated inside one backend makes it simple to split them apart later if the system grows.
-
-### Cons (What to Watch Out For)
-
-* **Orders Only Stay Internal:** Right now, the Order Agent only saves the order in our own database—it does not actually send the purchase order to the supplier's system.
-* **No Approval Check:** The AI creates the order immediately. If it misreads the quantity or picks the wrong supplier, there is no "Confirm Order" button to catch the mistake first.
-* **One Failure Affects Everything:** Because everything shares one backend and database, if that server goes down or slows down, both stock lookups and ordering stop working.
-* **Heavy on Memory:** Running multiple AI agents inside one Ollama setup can use a lot of computer memory and slow down responses.
