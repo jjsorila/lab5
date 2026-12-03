@@ -18,3 +18,9 @@ All 10 prompts passed in a headless Chrome rehearsal using the portal and bundle
 With PostgreSQL and Ollama running, execute `node --env-file=.env scripts/verify-lab5.js` from the project root to repeat the checks. The [verification script](scripts/verify-lab5.js) checks each reply, agent route, tool call and database outcome, then removes its temporary schema.
 
 Browser times are rounded from clicking Send until the reply finished rendering. Row 6 was timed in a separate browser check after the missing-game reply changed. These measurements describe the recorded runs and may vary during recording. To repeat the browser rehearsal with local Chrome, run `node --env-file=.env scripts/verify-lab5-browser.js`.
+
+## Duplicate submission check
+
+In a separate Chrome run, sending **Order GTA6** twice returned order #1 both times. The second reply read “Order #1 already exists for 1 × GTA 6. No duplicate was created.” Changing the quantity to two created order #2. After refreshing the tab, **Please place an order for GTA 6** returned order #1 again. The four submissions produced two rows.
+
+Repeat this check with `node --env-file=.env scripts/verify-lab5-browser.js --duplicate`.

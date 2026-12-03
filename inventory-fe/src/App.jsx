@@ -1,6 +1,21 @@
 import { useEffect, useRef, useState } from 'react';
 import Markdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
+import { parseOrder } from '../../shared/parseOrder.js';
+
+function submissionKey(query) {
+  const order = parseOrder(query.trim());
+  if (!order) return crypto.randomUUID();
+  const title = order.title.normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
+  const storageKey = 'lab5.order.' + JSON.stringify([title, order.quantity]);
+  let key = sessionStorage.getItem(storageKey);
+  if (!key) {
+    key = crypto.randomUUID();
+    sessionStorage.setItem(storageKey, key);
+  }
+  return key;
+}
+
 const prompts = [
   { label: 'Show all stock', query: 'Show all games with stock levels, prices, and status.' },
   { label: 'Out of stock items', query: 'Which games are out of stock?' },
@@ -21,7 +36,7 @@ export default function App() {
   const endRef = useRef(null);
   const requestRef = useRef(null);
   const inputRef = useRef(null);
-  const retryRef = useRef(null);
+
   const busyRef = useRef(false);
   useEffect(() => {
     let alive = true;
@@ -43,15 +58,13 @@ export default function App() {
     busyRef.current = true;
     setError(''); setBusy(true); setInput('');
     const id = crypto.randomUUID();
-    const key = retryRef.current?.query === query ? retryRef.current.key : crypto.randomUUID();
-    retryRef.current = { query, key };
     const history = messages.filter((message) => message.content && !message.failed).map(({ role, content }) => ({ role, content })).slice(-8);
     setMessages((current) => [...current, { role: 'user', content: query }, { id, role: 'assistant', content: '', tools: [] }]);
     const controller = new AbortController(); requestRef.current = controller;
     const update = (patch) => setMessages((current) => current.map((message) => message.id === id ? patch(message) : message));
     let completed = false;
     try {
-      const response = await fetch('/api/chat', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ query, history, idempotency_key: key }), signal: controller.signal });
+      const response = await fetch('/api/chat', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ query, history, idempotency_key: submissionKey(query) }), signal: controller.signal });
       if (!response.ok) { const data = await response.json(); throw new Error(data.error || 'Request failed.'); }
       if (!response.body) throw new Error('Streaming is unavailable in this browser.');
       const reader = response.body.getReader(); const decoder = new TextDecoder(); let buffer = '';
@@ -63,7 +76,7 @@ export default function App() {
         if (event === 'status') setStatus(data);
         if (event === 'token') update((message) => ({ ...message, content: message.content + data.text }));
         if (event === 'tool') update((message) => ({ ...message, tools: [...new Set([...message.tools, data.name])] }));
-        if (event === 'done') { completed = true; retryRef.current = null; update((message) => ({ ...message, content: data.reply, tools: [...new Set(data.toolsUsed)] })); }
+        if (event === 'done') { completed = true; update((message) => ({ ...message, content: data.reply, tools: [...new Set(data.toolsUsed)] })); }
         if (event === 'error') throw new Error(data.message);
       }
       while (true) {

@@ -94,9 +94,21 @@ try {
       return response;
     }; true`);
   const doc = await readFile(suppliersOnly ? 'SUPPLIER_TEST_PROMPTS.md' : 'TEST_PROMPTS.md','utf8');
-  const cases = [...doc.matchAll(/^\| \d+ \| ([^|]+?) \| ([^|]+?) \|/gm)];
+  let cases = [...doc.matchAll(/^\| \d+ \| ([^|]+?) \| ([^|]+?) \|/gm)];
   assert.equal(cases.length,suppliersOnly ? 6 : 10);
+  const duplicateCheck = process.argv.includes('--duplicate');
+  if (duplicateCheck) cases = [
+    ['', 'Order GTA6', 'Order #1 is PENDING: 1 \u00d7 GTA 6 from Vanguard Wholesale.'],
+    ['', 'Order GTA6', 'Order #1 already exists for 1 \u00d7 GTA 6. No duplicate was created.'],
+    ['', 'Order 2 copies of GTA6', 'Order #2 is PENDING: 2 \u00d7 GTA 6 from Vanguard Wholesale.'],
+    ['', 'Please place an order for GTA 6', 'Order #1 already exists for 1 \u00d7 GTA 6. No duplicate was created.']
+  ];
   for (const [i,[,query,expected]] of cases.entries()) {
+    if (duplicateCheck && i === 3) {
+      await call('Page.reload');
+      await until(() => evaluate("document.querySelector('.status')?.innerText === 'Ready' && !document.querySelector('.message')"));
+    }
+    const messageNumber = duplicateCheck && i === 3 ? 1 : i + 1;
     const before = await Order.count();
     await evaluate("document.querySelector('#query').focus()");
     await call('Input.insertText',{text:query});
@@ -104,7 +116,7 @@ try {
     const start = Date.now();
     const point = await evaluate("(()=>{const r=document.querySelector('button.send').getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2}})()");
     for (const type of ['mousePressed','mouseReleased']) await call('Input.dispatchMouseEvent',{...point,type,button:'left',clickCount:1});
-    await until(() => evaluate("document.querySelectorAll('.message.assistant').length === " + (i+1) + " && !document.querySelector('#query').disabled"), 360000);
+    await until(() => evaluate("document.querySelectorAll('.message.assistant').length === " + messageNumber + " && !document.querySelector('#query').disabled"), 360000);
     const reply = await evaluate("[...document.querySelectorAll('.message.assistant .bubble')].at(-1).innerText.trim()");
     console.log((i+1) + ' | ' + Math.round((Date.now()-start)/1000) + 's | ' + reply);
     if (suppliersOnly) {
@@ -115,7 +127,7 @@ try {
       assert.deepEqual(JSON.parse(frame[1]).routesUsed, ['delegate_to_supplier_agent']);
     }
     assert.equal(reply,expected);
-    assert.equal(await Order.count(),before + Number(expected.startsWith('Order #')));
+    assert.equal(await Order.count(),before + Number(/^Order #\d+ is PENDING/.test(expected)));
   }
   console.log('All ' + cases.length + ' browser submissions passed.');
   await call('Browser.close').catch(() => {});

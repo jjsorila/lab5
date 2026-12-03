@@ -17,7 +17,7 @@ When a submission might already have succeeded, repeating it with the same reque
 - FR-002. Compare current stock across all configured suppliers before selecting a highest-stock supplier that can fill the order. Break a stock tie alphabetically by supplier name and create one order.
 - FR-003. Create an internal pending purchase order. Report its stored identity, supplier, product, quantity and status after persistence succeeds.
 - FR-004. Keep informational requests read-only. Stop when selection cannot be verified.
-- FR-005. Preserve the identity of an interrupted submission on immediate same-text retry in the open portal. Enforce uniqueness for concurrent and sequential backend submissions.
+- FR-005. Reuse the request identity for the same normalized game title and quantity in the same tab, including after confirmation, intervening messages and page reloads. Show the original order number on replay. Enforce uniqueness for concurrent and sequential backend submissions.
 - FR-006. Creating the order leaves on-hand stock unchanged. Receiving and sending orders to suppliers are outside this feature.
 
 ## Success criteria

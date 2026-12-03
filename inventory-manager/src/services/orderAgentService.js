@@ -11,6 +11,7 @@ export function createOrderAgent({ ollamaService, env = process.env, fetchImpl =
         signal: AbortSignal.any([AbortSignal.timeout(15000), ...(signal ? [signal] : [])]) });
       if (!response.ok) throw new Error(response.status === 409 ? 'This request key already belongs to another order.' : 'Could not verify the order. Retry the same request.');
       const order = await response.json();
+      if (response.status === 200) return 'Order #' + order.id + ' already exists for ' + order.quantity + ' \u00d7 ' + order.product + '. No duplicate was created.';
       return 'Order #' + order.id + ' is ' + order.status + ': ' + order.quantity + ' × ' + order.product + ' from ' + order.supplier + '.';
     }
   };

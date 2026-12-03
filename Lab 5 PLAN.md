@@ -17,7 +17,7 @@ Router uses qwen3:4b with thinking enabled. Supplier uses qwen2.5:3b and live su
 
 Start PostgreSQL and Ollama, then run `npm start` from the project root. Startup creates the orders table through Sequelize. The configured models must be available locally.
 
-Try **Create an order for GTA6 for the supplier with the most stock** or **Order 2 copies of Elden Ring**. Both use the highest-stock supplier. An explicit order command is required. After an interrupted response, resubmit the same text in the same portal session to reuse its key.
+Try **Create an order for GTA6 for the supplier with the most stock** or **Order 2 copies of Elden Ring**. Both use the highest-stock supplier. An explicit order command is required. Repeating a purchase for the same normalized title and quantity in the same tab reuses its key, including after confirmation and page refresh. A different quantity has its own key.
 
 Run `npm run test:coverage` for automated checks. Run `node --env-file=.env scripts/verify-lab5.js` for the live acceptance test with Ollama, the three fixture catalogs served over HTTP, and a temporary PostgreSQL schema that is removed afterward. It checks the streamed confirmation, persisted order, duplicate key, conflicting payload and concurrent submissions.
 
